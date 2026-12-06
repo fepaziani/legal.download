@@ -1,70 +1,37 @@
 # legal.download
 
-![Project Banner](https://socialify.git.ci/fepaziani/legal.download/image?description=1&language=1&name=1&owner=1&pattern=Solid&stargazers=1&theme=Dark)
+Downloads every document attached to a list of court cases, one zip per case, from a portal that only lets you in through a browser login.
 
-## 📌 Overview
-**legal.download** automates the retrieval of legal documents using **Selenium** for authentication and **requests** for API interactions. It dynamically fetches session cookies, retrieves document lists based on process IDs, downloads `.zip` files, and processes them in parallel using `ThreadPoolExecutor`.
+I wrote it for dispute work at Alvarez & Marsal, where the files of every lawsuit on a list had to be pulled from a court portal one case at a time.
 
-## 🚀 Features
-- **Automated authentication** using Selenium.
-- **Session management** with dynamically fetched cookies.
-- **API integration** for retrieving document lists.
-- **Multi-threaded downloads** using ThreadPoolExecutor.
-- **Automated `.zip` extraction** and processing.
+## How it works
 
-## 🛠 Tech Stack
-- **Automation**: Selenium, Requests
-- **Parallel Processing**: ThreadPoolExecutor
-- **File Handling**: Zipfile, OS
-- **Python Version**: 3.x
+The login needs a real browser: a JavaScript form, notices that pop up after it and a cookie banner. Nothing after the login does. The portal lists and serves documents through plain HTTP endpoints, so the script splits the work:
 
-## 📂 Project Structure
-```
-legal.download/
-│-- code/                 # Source code
-│-- README.md             # Project documentation
-│-- .gitignore            # Git ignore file
-|-- requirements.txt      # Required Modules to Run the Program
-```
+1. **Selenium logs in once** and hands the session cookies to `requests`.
+2. **`requests` lists each case's documents** and downloads them all in one zip, with several cases in parallel threads.
+3. **The session is renewed for every chunk of cases** (10 by default), before it can expire.
+4. If the portal answers 500 to the download request, the script retries with the alternative request layout the portal also accepts.
+5. A failed case is logged in `report.csv` and the run goes on.
 
-## 🚀 Getting Started
-### 1️⃣ Install Dependencies
+[Document.Downloader](https://github.com/fepaziani/Document.Downloader) was the first version, which clicked through the browser for every case. Moving the downloads out of the browser is what made the parallel version possible.
+
+## Run it
+
 ```bash
 pip install -r requirements.txt
+cp .env.example .env          # portal URLs and your credentials
+python legal_download.py cases.xlsx --column ID_PROCESSO --out downloads --workers 5
 ```
-### 2️⃣ Run the Script
+
+Output: `downloads/<case id>.zip` for each case and `downloads/report.csv` with the number of documents and the status of every case.
+
+The endpoint and field names match the ExtJS portal I used. Another portal needs its own URLs in `.env` and probably its own `parse_rows`. Use it only with an account that is allowed to see those cases, and keep the worker count low enough not to strain the portal.
+
+## Tests
+
 ```bash
-python code/main.py
+pytest
 ```
 
-## 📌 Example Workflow
-### 📝 Input
-- List of **process IDs** to retrieve documents for.
-- Authentication details handled via Selenium.
-
-### 🔄 Processing
-1. **Authenticate** via Selenium.
-2. **Fetch session cookies** dynamically.
-3. **Retrieve document lists** using API calls.
-4. **Download and extract `.zip` files**.
-5. **Process files in parallel** for efficiency.
-
-### ✅ Output
-- Extracted and processed legal documents from the downloaded `.zip` files.
-
-## 🤝 Contributing
-Contributions are welcome! Feel free to open an issue or submit a pull request.
-
-## 📜 License
-This project is licensed under the MIT License.
-
-## 📊 Project Stats
-![GitHub Repo stars](https://img.shields.io/github/stars/fepaziani/legal.download?style=social)
-![GitHub forks](https://img.shields.io/github/forks/fepaziani/legal.download?style=social)
-![GitHub issues](https://img.shields.io/github/issues/fepaziani/legal.download)
-![GitHub last commit](https://img.shields.io/github/fepaziani/legal.download)
-
----
-
-*Developed by fepaziani*
-
+The tests run without a browser or network: they cover parsing the portal's JSONP response, the request parameters, the fallback on HTTP 500 and a failed case not stopping the run.
