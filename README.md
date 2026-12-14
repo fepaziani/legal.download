@@ -2,7 +2,7 @@
 
 Downloads every document attached to a list of court cases, one zip per case, from a portal that only lets you in through a browser login.
 
-I wrote it for dispute work at Alvarez & Marsal, where the files of every lawsuit on a list had to be pulled from a court portal one case at a time.
+I wrote it for dispute work at a consulting firm, where the files of every lawsuit on a list had to be pulled from a court portal one case at a time.
 
 ## How it works
 
